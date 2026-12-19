@@ -1,24 +1,96 @@
-# Hotel Booking System Ontology
+# Earth Jukebox
 
-An OWL ontology for hotel booking, built in Protégé for a Knowledge Base Management course project, together with a small local web GUI that reads the ontology and runs SPARQL on it.
+Turn NASA Earth Information Center (EIC) visualizations into sound.
+Pick a visualization, press play, and every frame becomes a few seconds of music.
 
-The ontology models three fictional hotels in Egypt (Hurghada, Dahab, Alexandria), their rooms and services, and guest bookings. All data is sample data.
+Built for the 2026 NASA Space Apps Challenge ("Earth Jukebox").
 
-## Ontology at a glance
+## Why
 
-- 13 classes, 9 object properties (two inverse pairs), 13 data properties, 28 individuals
-- Defined classes: AvailableRoom, SpaHotel
-- Reasoner: HermiT, consistent
-- Characteristics: Functional (madeBy, atHotel, inCity, booksRoom), Transitive (locatedIn), Symmetric (adjacentTo)
+Most Earth science visualizations are only visual, which leaves out blind and low-vision users.
+Earth Jukebox translates what is on screen into sound, so the same data can be heard as well as seen.
 
-## Web GUI
+## How it works
 
-    pip install rdflib
-    python hotel_gui.py
+1. `extract.py` reads a video, saves one frame per second, and measures each frame:
+   brightness, dominant color (hue), edge density, change from the previous frame,
+   and where the light sits (left/right, top/bottom).
+2. The FastAPI backend serves the frames and measurements as JSON.
+3. The React app plays them with Tone.js, one frame at a time.
 
-Opens at http://127.0.0.1:8000 and reads the first .owl file in the same folder.
+### Image to sound mapping
 
-## Files
+| Visual feature | Sound |
+| --- | --- |
+| Dominant color (hue) | Chord (major pentatonic scale, so notes always sound good together) |
+| Brightness | Loudness |
+| Edge detail | How busy the notes are |
+| Where the light is | Pitch (up/down) and stereo position (left/right) |
+| Sudden change between frames | Drum hit |
 
-- `Hotel Booking.owl`: the ontology (RDF/XML)
-- `hotel_gui.py`: local web GUI
+## Accessibility
+
+- Every frame has a text description, announced through an `aria-live` region and used as the image alt text
+- Full keyboard control: Space plays or pauses, Left and Right arrows step through frames
+- Labeled controls and visible focus outlines
+- A chart shows brightness and change over time, next to the audio
+
+## Tech
+
+- Python, OpenCV, NumPy, FastAPI
+- React, Vite, Tone.js
+
+## Project structure
+
+```
+earth-jukebox/
+  backend/
+    extract.py        video -> frames + features (JSON)
+    main.py           FastAPI API
+    make_demo.py      makes a demo video for testing
+    requirements.txt
+    videos/           put input videos here
+  web/
+    src/App.jsx       player, audio engine, UI
+    src/App.css
+```
+
+## Run it
+
+Backend (PowerShell):
+
+```powershell
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe make_demo.py
+venv\Scripts\python.exe extract.py videos\demo.mp4
+venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+```
+
+Frontend (new terminal):
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173
+
+## Add a NASA visualization
+
+1. Download a video from the [EIC content gallery](https://svs.gsfc.nasa.gov/gallery/earth-information-center/) and put it in `backend/videos/`
+2. Run `venv\Scripts\python.exe extract.py videos\your_video.mp4`
+3. Refresh the page. The new track appears as a button.
+
+## Data and credits
+
+Visualizations come from NASA's Scientific Visualization Studio, for example
+[Change in Night Lights between 2012 and 2023 - EIC Version](https://svs.gsfc.nasa.gov/5313/)
+(visualizations by Kel Elkins, based on NASA Black Marble data).
+NASA videos are public domain. This project is not endorsed by NASA.
+
+## Author
+
+Mohamed - [github.com/Eng-mohamed33](https://github.com/Eng-mohamed33)
